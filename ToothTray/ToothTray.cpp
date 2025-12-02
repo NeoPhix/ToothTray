@@ -5,13 +5,16 @@
 #include "ToothTray.h"
 #include <memory>
 #include <winrt/base.h>
+#include <winuser.h>
 
 #include "debuglog.h"
 #include "BluetoothAudioDevices.h"
 #include "TrayIcon.h"
 #include "ToothTrayMenu.h"
+#include <thread>
 
 #define MAX_LOADSTRING 100
+#define CONNECTION_REPEAT_TIMER 1001
 
 // Global Variables:
 HINSTANCE hInst;                                // current instance
@@ -111,6 +114,12 @@ BOOL InitInstance(HINSTANCE hInstance, int nCmdShow)
       return FALSE;
    }
 
+   SetTimer(hWnd,
+       CONNECTION_REPEAT_TIMER,
+       60000, // 1 minute
+       (TIMERPROC)NULL
+   );
+
    //bluetoothRadio = BluetoothRadio::FindFirst();
    //bluetoothRadio.RegisterDeviceChange(hWnd);
    //watcher = std::make_unique<BluetoothDeviceWatcher>();
@@ -157,7 +166,27 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
             }
         }
         break;
+    case WM_TIMER:
+        switch (wParam)
+        {
+        case CONNECTION_REPEAT_TIMER:
+        {
+            std::vector<BluetoothConnector> connectors = bluetoothAudioDeviceEmumerator.EnumerateAudioDevices();
+            for (auto& connector : connectors)
+            {
+                if (connector.DeviceName() == L"ACTON II" && !connector.IsConnected())
+                {
+                    connector.Connect();
+                }
+            }
+            break;
+        }
+        default:
+            break;
+        }
+        break;
     case WM_DESTROY:
+        KillTimer(hWnd, CONNECTION_REPEAT_TIMER);
         PostQuitMessage(0);
         break;
     //case WM_DEVICECHANGE:
